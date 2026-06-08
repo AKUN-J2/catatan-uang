@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <title>Keuangan Harian - Mobile</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Konfigurasi Tailwind untuk mobile-friendly -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    screens: {
+                        'xs': '375px',
+                        'sm': '480px',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* optimal untuk sentuhan dan mobile */
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            background: #f0f2f5;
+            padding: 12px 0 20px 0;
+        }
+        /* kartu dengan shadow ringan */
+        .card-mobile {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            transition: all 0.2s ease;
+        }
+        /* tombol & input lebih nyaman disentuh */
+        button, input, select {
+            cursor: pointer;
+            font-size: 16px; /* mencegah zoom otomatis di iOS */
+        }
+        button:active {
+            transform: scale(0.97);
+            transition: 0.05s;
+        }
+        /* scroll riwayat halus */
+        .riwayat-scroll {
+            max-height: 400px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        /* badge transaksi */
+        .badge-pemasukan {
+            background: #dcfce7;
+            color: #15803d;
+        }
+        .badge-pengeluaran {
+            background: #ffe4e6;
+            color: #be123c;
+        }
+        /* chart container responsif */
+        .chart-mobile canvas {
+            max-height: 220px !important;
+            width: 100% !important;
+        }
+        /* ukuran font angka ringkasan */
+        .angka-ringkasan {
+            font-size: 1.6rem;
+            line-height: 1.2;
+            word-break: break-word;
+        }
+        @media (max-width: 420px) {
+            .angka-ringkasan {
+                font-size: 1.3rem;
+            }
+        }
+    </style>
+</head>
+<body class="font-sans">
+
+    <div class="px-4 max-w-2xl mx-auto">
+        <!-- Header sederhana mobile -->
+        <div class="text-center mb-5 mt-2">
+            <div class="flex items-center justify-center gap-2 text-indigo-600 mb-1">
+                <i class="fas fa-wallet text-2xl"></i>
+                <h1 class="text-2xl font-bold text-slate-800">Keuangan<span class="text-indigo-500">Harian</span></h1>
+            </div>
+            <p class="text-xs text-slate-400">Catat pemasukan & pengeluaran • Data tersimpan otomatis</p>
+        </div>
+
+        <!-- 3 KARTU RINGKASAN (membungkus dalam grid, mobile: 1 baris bisa stacked? biar 3 baris di hp kecil? tapi grid tetap responsif) -->
+        <!-- Biar lebih mobile friendly, pakai grid 1 kolom di hp, 3 kolom di tablet> -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+            <!-- Saldo -->
+            <div class="card-mobile p-4 flex items-center justify-between border-l-8 border-indigo-500">
+                <div>
+                    <p class="text-slate-500 text-xs font-medium">Total Saldo</p>
+                    <p id="totalSaldo" class="angka-ringkasan font-extrabold text-slate-800 mt-1">Rp0</p>
+                </div>
+                <div class="h-11 w-11 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-500">
+                    <i class="fas fa-chart-line text-lg"></i>
+                </div>
+            </div>
+            <!-- Pemasukan -->
+            <div class="card-mobile p-4 flex items-center justify-between border-l-8 border-emerald-500">
+                <div>
+                    <p class="text-slate-500 text-xs font-medium">Pemasukan</p>
+                    <p id="totalPemasukan" class="angka-ringkasan font-extrabold text-emerald-600 mt-1">Rp0</p>
+                </div>
+                <div class="h-11 w-11 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-500">
+                    <i class="fas fa-arrow-up text-lg"></i>
+                </div>
+            </div>
+            <!-- Pengeluaran -->
+            <div class="card-mobile p-4 flex items-center justify-between border-l-8 border-rose-500">
+                <div>
+                    <p class="text-slate-500 text-xs font-medium">Pengeluaran</p>
+                    <p id="totalPengeluaran" class="angka-ringkasan font-extrabold text-rose-600 mt-1">Rp0</p>
+                </div>
+                <div class="h-11 w-11 bg-rose-100 rounded-full flex items-center justify-center text-rose-500">
+                    <i class="fas fa-arrow-down text-lg"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- FORM INPUT (Mobile friendly dengan tata letak vertikal) -->
+        <div class="card-mobile p-4 mb-5">
+            <h2 class="font-semibold text-slate-700 text-base mb-3 flex items-center gap-2">
+                <i class="fas fa-pen-alt text-indigo-500 text-sm"></i> Tambah Transaksi
+            </h2>
+            <div class="space-y-3">
+                <!-- Jumlah dengan icon rupiah -->
+                <div class="relative">
+                    <label class="block text-slate-600 text-xs font-medium mb-1">Jumlah (Rp)</label>
+                    <div class="relative">
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">Rp</span>
+                        <input type="number" id="jumlahInput" placeholder="0" class="w-full border border-slate-200 rounded-xl pl-8 pr-4 py-3 text-base focus:ring-2 focus:ring-indigo-300 focus:border-indigo-400 outline-none bg-white">
+                    </div>
+                </div>
+                <!-- Jenis transaksi dengan tombol toggle agar lebih mobile? tetap pakai select tapi custom -->
+                <div>
+                    <label class="block text-slate-600 text-xs font-medium mb-1">Jenis Transaksi</label>
+                    <select id="jenisSelect" class="w-full border border-slate-200 rounded-xl px-4 py-3 bg-white text-base focus:ring-2 focus:ring-indigo-300">
+                        <option value="pemasukan">🟢 Pemasukan (+)</option>
+                        <option value="pengeluaran">🔴 Pengeluaran (-)</option>
+                    </select>
+                </div>
+                <!-- Keterangan -->
+                <div>
+                    <label class="block text-slate-600 text-xs font-medium mb-1">Catatan / Keterangan</label>
+                    <input type="text" id="keteranganInput" placeholder="Misal: Makan siang, Gaji, dll" class="w-full border border-slate-200 rounded-xl px-4 py-3 text-base focus:ring-2 focus:ring-indigo-300 outline-none">
+                </div>
+                <!-- Tombol simpan lebar penuh dengan ikon -->
+                <button id="simpanBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 rounded-xl transition-all shadow-md flex items-center justify-center gap-2 text-base active:scale-[0.98]">
+                    <i class="fas fa-save"></i> Simpan Transaksi
+                </button>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-3 text-center"><i class="fas fa-database"></i> Tersimpan otomatis di browser</p>
+        </div>
+
+        <!-- GRAFIK AREA (vertical di mobile agar mudah dilihat) -->
+        <div class="grid grid-cols-1 gap-4 mb-5">
+            <!-- Pie Chart Card -->
+            <div class="card-mobile p-3">
+                <h3 class="font-semibold text-slate-700 text-sm flex items-center gap-2 mb-1"><i class="fas fa-chart-pie text-indigo-400"></i> Perbandingan Total (Pemasukan vs Pengeluaran)</h3>
+                <div class="flex justify-center items-center py-2 chart-mobile">
+                    <canvas id="pieChart" width="300" height="300" style="max-width: 200px; max-height: 200px; margin: 0 auto;"></canvas>
+                </div>
+                <p class="text-center text-[10px] text-slate-400">Berdasarkan seluruh histori</p>
+            </div>
+            <!-- Bar Chart Card (Tren pengeluaran 7 hari) -->
+            <div class="card-mobile p-3">
+                <h3 class="font-semibold text-slate-700 text-sm flex items-center gap-2 mb-2"><i class="fas fa-chart-line text-rose-400"></i> Tren Pengeluaran (7 hari terakhir)</h3>
+                <div class="w-full chart-mobile">
+                    <canvas id="barChart" width="450" height="240" style="width:100%; height:auto; min-height: 210px;"></canvas>
+                </div>
+                <p class="text-center text-[10px] text-slate-400 mt-1">Total pengeluaran per hari</p>
+            </div>
+        </div>
+
+        <!-- RIWAYAT TRANSAKSI dengan tombol hapus -->
+        <div class="card-mobile p-4 mb-8">
+            <div class="flex justify-between items-center mb-3 flex-wrap gap-2">
+                <h2 class="font-semibold text-slate-700 text-base flex items-center gap-2"><i class="fas fa-history text-indigo-500"></i> Riwayat</h2>
+                <span id="jumlahDataSpan" class="text-xs bg-slate-100 px-3 py-1 rounded-full text-slate-500 font-medium">0 transaksi</span>
+            </div>
+            <div id="riwayatContainer" class="riwayat-scroll space-y-2">
+                <div class="text-center text-slate-400 py-6 text-sm">Belum ada transaksi. Tambahkan data di atas.</div>
+            </div>
+        </div>
+        
+        <!-- footer kecil -->
+        <div class="text-center text-[10px] text-slate-400 py-4 border-t border-slate-200 mt-2">
+            <i class="fas fa-mobile-alt"></i> Mobile App • Data tersimpan di perangkat Anda
+        </div>
+    </div>
+
+    <script>
+        // ======================== DATA & STORAGE ========================
+        let transaksiList = [];
+        let pieChartInstance = null;
+        let barChartInstance = null;
+        const STORAGE_KEY = "keuangan_mobile_app";
+
+        // Format Rupiah tanpa koma
+        function formatRupiah(angka) {
+            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(angka);
+        }
+
+        function simpanKeLocalStorage() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(transaksiList));
+        }
+
+        function muatDariLocalStorage() {
+            const dataRaw = localStorage.getItem(STORAGE_KEY);
+            if (dataRaw) {
+                try {
+                    const parsed = JSON.parse(dataRaw);
+                    if (Array.isArray(parsed)) transaksiList = parsed;
+                    else transaksiList = [];
+                } catch(e) { transaksiList = []; }
+            } 
+            // Jika masih kosong, beri data demo agar aplikasi tidak kosong (pengalaman awal)
+            if (transaksiList.length === 0) {
+                const today = new Date();
+                const yesterday = new Date(today);
+                yesterday.setDate(today.getDate() - 1);
+                const twoDaysAgo = new Date(today);
+                twoDaysAgo.setDate(today.getDate() - 2);
+                transaksiList = [
+                    { id: Date.now()+1, jumlah: 4500000, jenis: "pemasukan", keterangan: "Gaji Bulanan", tanggal: today.toISOString() },
+                    { id: Date.now()+2, jumlah: 125000, jenis: "pengeluaran", keterangan: "Makan & Kopi", tanggal: today.toISOString() },
+                    { id: Date.now()+3, jumlah: 75000, jenis: "pengeluaran", keterangan: "Transport", tanggal: yesterday.toISOString() },
+                    { id: Date.now()+4, jumlah: 250000, jenis: "pengeluaran", keterangan: "Belanja Mingguan", tanggal: twoDaysAgo.toISOString() },
+                ];
+                simpanKeLocalStorage();
+            }
+        }
+
+        // Hitung ringkasan
+        function hitungRingkasan() {
+            let pemasukan = 0, pengeluaran = 0;
+            transaksiList.forEach(tr => {
+                if (tr.jenis === "pemasukan") pemasukan += tr.jumlah;
+                else if (tr.jenis === "pengeluaran") pengeluaran += tr.jumlah;
+            });
+            return { totalPemasukan: pemasukan, totalPengeluaran: pengeluaran, saldo: pemasukan - pengeluaran };
+        }
+
+        function updateRingkasanKartu() {
+            const { totalPemasukan, totalPengeluaran, saldo } = hitungRingkasan();
+            document.getElementById("totalSaldo").innerHTML = formatRupiah(saldo);
+            document.getElementById("totalPemasukan").innerHTML = formatRupiah(totalPemasukan);
+            document.getElementById("totalPengeluaran").innerHTML = formatRupiah(totalPengeluaran);
+        }
+
+        // Render daftar riwayat (urutan terbaru)
+        function renderRiwayat() {
+            const container = document.getElementById("riwayatContainer");
+            if (!transaksiList.length) {
+                container.innerHTML = `<div class="text-center text-slate-400 py-6 text-sm"><i class="fas fa-receipt"></i> Belum ada transaksi. Tambahkan data di form.</div>`;
+                document.getElementById("jumlahDataSpan").innerText = `0 transaksi`;
+                return;
+            }
+            const sorted = [...transaksiList].sort((a,b) => new Date(b.tanggal) - new Date(a.tanggal));
+            document.getElementById("jumlahDataSpan").innerText = `${sorted.length} transaksi`;
+            
+            let html = "";
+            sorted.forEach(tr => {
+                const tgl = new Date(tr.tanggal);
+                const tglFormat = tgl.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+                const waktu = tgl.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+                const isPemasukan = tr.jenis === "pemasukan";
+                const nominalClass = isPemasukan ? "text-emerald-600" : "text-rose-600";
+                const bgClass = isPemasukan ? "badge-pemasukan" : "badge-pengeluaran";
+                const icon = isPemasukan ? "<i class='fas fa-plus-circle'></i>" : "<i class='fas fa-minus-circle'></i>";
+                const nominalRp = formatRupiah(tr.jumlah);
+                html += `
+                    <div class="bg-white border border-slate-100 rounded-xl p-3 flex items-center justify-between shadow-sm">
+                        <div class="flex items-center gap-3 flex-1">
+                            <div class="h-10 w-10 rounded-full ${bgClass} flex items-center justify-center text-base">${icon}</div>
+                            <div class="flex-1">
+                                <div class="flex flex-wrap items-baseline gap-x-2">
+                                    <span class="font-semibold text-slate-700 text-sm">${tr.keterangan || "Tanpa catatan"}</span>
+                                    <span class="text-[10px] text-slate-400">${tglFormat} ${waktu}</span>
+                                </div>
+                                <div class="text-sm font-bold ${nominalClass}">${nominalRp}</div>
+                            </div>
+                        </div>
+                        <button class="hapusBtn bg-slate-50 hover:bg-rose-50 text-slate-500 hover:text-rose-600 rounded-full h-8 w-8 flex items-center justify-center transition" data-id="${tr.id}">
+                            <i class="fas fa-trash-alt text-xs"></i>
+                        </button>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+            document.querySelectorAll('.hapusBtn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = parseInt(btn.getAttribute('data-id'));
+                    hapusTransaksiById(id);
+                });
+            });
+        }
+
+        function hapusTransaksiById(id) {
+            transaksiList = transaksiList.filter(tr => tr.id !== id);
+            simpanKeLocalStorage();
+            refreshSemuaData();
+        }
+
+        // ======================== GRAFIK ========================
+        function updatePieChart() {
+            const { totalPemasukan, totalPengeluaran } = hitungRingkasan();
+            const ctx = document.getElementById('pieChart').getContext('2d');
+            if (pieChartInstance) pieChartInstance.destroy();
+            pieChartInstance = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: ['Pemasukan', 'Pengeluaran'],
+                    datasets: [{
+                        data: [totalPemasukan, totalPengeluaran],
+                        backgroundColor: ['#10b981', '#f43f5e'],
+                        borderWidth: 0,
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { font: { size: 11 } } },
+                        tooltip: { callbacks: { label: (ctx) => `${ctx.label}: ${formatRupiah(ctx.raw)}` } }
+                    }
+                }
+            });
+        }
+
+        function updateBarChart() {
+            const today = new Date();
+            today.setHours(0,0,0,0);
+            const last7Days = [];
+            for (let i = 6; i >= 0; i--) {
+                const date = new Date(today);
+                date.setDate(today.getDate() - i);
+                last7Days.push(date);
+            }
+            const pengeluaranMap = new Map();
+            last7Days.forEach(day => {
+                const key = day.toISOString().split('T')[0];
+                pengeluaranMap.set(key, 0);
+            });
+            transaksiList.forEach(tr => {
+                if (tr.jenis === "pengeluaran") {
+                    const tglTr = new Date(tr.tanggal);
+                    tglTr.setHours(0,0,0,0);
+                    const key = tglTr.toISOString().split('T')[0];
+                    if (pengeluaranMap.has(key)) {
+                        pengeluaranMap.set(key, pengeluaranMap.get(key) + tr.jumlah);
+                    }
+                }
+            });
+            const labels = [];
+            const dataBar = [];
+            last7Days.forEach(day => {
+                const key = day.toISOString().split('T')[0];
+                labels.push(day.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric' }));
+                dataBar.push(pengeluaranMap.get(key) || 0);
+            });
+            const ctx = document.getElementById('barChart').getContext('2d');
+            if (barChartInstance) barChartInstance.destroy();
+            barChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Pengeluaran (Rp)',
+                        data: dataBar,
+                        backgroundColor: '#fb923c',
+                        borderRadius: 8,
+                        barPercentage: 0.7,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { position: 'top', labels: { font: { size: 10 } } },
+                        tooltip: { callbacks: { label: (ctx) => `Rp ${ctx.raw.toLocaleString('id-ID')}` } }
+                    },
+                    scales: {
+                        y: { 
+                            beginAtZero: true,
+                            ticks: { callback: (val) => val >= 1000 ? (val/1000).toFixed(0)+'k' : val, font: { size: 10 } }
+                        },
+                        x: { ticks: { font: { size: 9 }, rotation: 25 } }
+                    }
+                }
+            });
+        }
+
+        function refreshSemuaData() {
+            updateRingkasanKartu();
+            renderRiwayat();
+            updatePieChart();
+            updateBarChart();
+        }
+
+        // ======================== TAMBAH TRANSAKSI ========================
+        function tambahTransaksi() {
+            let jumlahVal = document.getElementById("jumlahInput").value.trim();
+            const jenis = document.getElementById("jenisSelect").value;
+            let keterangan = document.getElementById("keteranganInput").value.trim();
+            
+            if (jumlahVal === "") {
+                alert("⚠️ Masukkan jumlah terlebih dahulu");
+                return;
+            }
+            const jumlah = Number(jumlahVal);
+            if (isNaN(jumlah) || jumlah <= 0) {
+                alert("⚠️ Jumlah harus angka positif ( > 0 )");
+                return;
+            }
+            if (keterangan === "") keterangan = (jenis === "pemasukan") ? "Pemasukan" : "Pengeluaran";
+            
+            const newTrans = {
+                id: Date.now(),
+                jumlah: jumlah,
+                jenis: jenis,
+                keterangan: keterangan,
+                tanggal: new Date().toISOString()
+            };
+            transaksiList.push(newTrans);
+            simpanKeLocalStorage();
+            
+            // Reset form
+            document.getElementById("jumlahInput").value = "";
+            document.getElementById("keteranganInput").value = "";
+            document.getElementById("jumlahInput").focus();
+            refreshSemuaData();
+            // feedback halus dengan alert singkat
+            // tapi tidak mengganggu UX mobile: cukup getaran kecil
+        }
+
+        // ======================== INISIALISASI ========================
+        function init() {
+            muatDariLocalStorage();
+            refreshSemuaData();
+            const simpanBtn = document.getElementById("simpanBtn");
+            simpanBtn.addEventListener("click", tambahTransaksi);
+            // tekan enter pada input jumlah atau keterangan
+            const jumlahInput = document.getElementById("jumlahInput");
+            const ketInput = document.getElementById("keteranganInput");
+            jumlahInput.addEventListener("keypress", (e) => { if(e.key === "Enter") tambahTransaksi(); });
+            ketInput.addEventListener("keypress", (e) => { if(e.key === "Enter") tambahTransaksi(); });
+        }
+        
+        document.addEventListener("DOMContentLoaded", init);
+    </script>
+</body>
+</html>
